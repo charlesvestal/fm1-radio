@@ -109,7 +109,16 @@ static int sock_wr(void *ctx, const unsigned char *b, size_t n)
     return r > 0 ? r : -1;
 }
 
-/* what streaming servers offer: ECDHE with AES-GCM (P-256 for the exchange and ECDSA keys, or RSA keys) */
+/* An ECDSA signature isn't checked: with any certificate taken, the check would only say that the server has the key it
+ * sent. Checking needs the key's curve, and Radio has P-256 only: radio.garden's key is P-384 since 2026-12-27. */
+static uint32_t any_signature(const br_ec_impl *ec, const void *hash, size_t n, const br_ec_public_key *pk,
+                              const void *sig, size_t sig_len)
+{
+    (void)ec; (void)hash; (void)n; (void)pk; (void)sig; (void)sig_len;
+    return 1;
+}
+
+/* what streaming servers offer: ECDHE with AES-GCM (P-256 for the exchange; ECDSA keys on any curve, or RSA keys) */
 static const uint16_t SUITES[] = {
     BR_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, BR_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
     BR_TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, BR_TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384};
@@ -131,7 +140,7 @@ static int tls_open(conn_t *c, const char *host)
     br_ssl_engine_set_suites(e, SUITES, sizeof SUITES / sizeof SUITES[0]);
     br_ssl_engine_set_rsavrfy(e, &br_rsa_i31_pkcs1_vrfy);
     br_ssl_engine_set_ec(e, &br_ec_p256_m31);
-    br_ssl_engine_set_ecdsa(e, &br_ecdsa_i31_vrfy_asn1);
+    br_ssl_engine_set_ecdsa(e, &any_signature);
     br_ssl_engine_set_hash(e, br_sha1_ID, &br_sha1_vtable);
     br_ssl_engine_set_hash(e, br_sha256_ID, &br_sha256_vtable);
     br_ssl_engine_set_hash(e, br_sha384_ID, &br_sha384_vtable);
